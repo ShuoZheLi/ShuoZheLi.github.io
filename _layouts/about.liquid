@@ -56,10 +56,12 @@ layout: default
         {% endif %}
         {% capture sizes %}(min-width: {{ site.max_width }}) {{ site.max_width | minus: 30 | times: 0.3}}px, (min-width: 641px)
       30vw, 45vw"{% endcapture %}
+        {% if page.photo_link %}<a href="{{ page.photo_link }}" target="_blank" rel="noopener" aria-label="Visitor map">{% endif %}
         {%
           include figure.liquid loading="eager" path=profile_image_path class=profile_image_class sizes=sizes alt=page.profile.image
           cache_bust=true
         %}
+        {% if page.photo_link %}</a>{% endif %}
       </div>
       {% if page.profile.links %}
         <p class="photo-links intro-links">{{ page.profile.links }}</p>
@@ -114,9 +116,10 @@ layout: default
       </div>
     {% endif %}
 
-    <!-- Visitor globe (MapMyVisitors); the script finds itself by id and inserts the globe right after it -->
+    <!-- Visitor counter (MapMyVisitors). The script finds itself by id, inserts the globe right after it and
+         reports the visit to mapmyvisitors.com on every page load; the globe itself is kept hidden. -->
     {% if page.visitor_globe %}
-      <div class="visitor-globe">
+      <div class="visitor-globe" aria-hidden="true">
         <script
           type="text/javascript"
           id="mmvst_globe"

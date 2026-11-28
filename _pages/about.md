@@ -17,7 +17,8 @@ profile:
 selected_papers: true # highlighted papers are those marked selected={true} in _bibliography/papers.bib
 service: true # renders the community service list from _data/service.yml
 social: true
-visitor_globe: -ceFt9WgKbj1Z3mkDJH2oMpsXhkhTewyaez2cO9Ip0A # MapMyVisitors widget id; delete this line to hide the globe
+visitor_globe: -ceFt9WgKbj1Z3mkDJH2oMpsXhkhTewyaez2cO9Ip0A # MapMyVisitors counter (globe hidden); delete to stop counting
+photo_link: https://mapmyvisitors.com/web/1c9qq # clicking the photo opens the visitor map
 
 announcements:
   enabled: true

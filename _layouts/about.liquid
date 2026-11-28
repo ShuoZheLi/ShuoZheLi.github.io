@@ -113,5 +113,16 @@ layout: default
         <div class="contact-note">{{ site.contact_note }}</div>
       </div>
     {% endif %}
+
+    <!-- Visitor globe (MapMyVisitors); the script finds itself by id and inserts the globe right after it -->
+    {% if page.visitor_globe %}
+      <div class="visitor-globe">
+        <script
+          type="text/javascript"
+          id="mmvst_globe"
+          src="https://mapmyvisitors.com/globe.js?d={{ page.visitor_globe }}"
+        ></script>
+      </div>
+    {% endif %}
   </article>
 </div>

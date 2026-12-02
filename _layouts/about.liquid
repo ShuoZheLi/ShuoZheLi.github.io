@@ -116,15 +116,15 @@ layout: default
       </div>
     {% endif %}
 
-    <!-- Visitor counter (MapMyVisitors). The script finds itself by id, inserts the globe right after it and
-         reports the visit to mapmyvisitors.com on every page load; the globe itself is kept hidden. -->
-    {% if page.visitor_globe %}
-      <div class="visitor-globe" aria-hidden="true">
-        <script
-          type="text/javascript"
-          id="mmvst_globe"
-          src="https://mapmyvisitors.com/globe.js?d={{ page.visitor_globe }}"
-        ></script>
+    <!-- Visitor counter (MapMyVisitors): each load of this image records one visit. It is kept in a
+         1px clipped box (not display:none) so every browser still requests it. -->
+    {% if page.visitor_counter %}
+      <div class="visitor-counter" aria-hidden="true">
+        <img
+          src="https://mapmyvisitors.com/map.png?d={{ page.visitor_counter }}&amp;cl=ffffff"
+          alt=""
+          loading="eager"
+        >
       </div>
     {% endif %}
   </article>

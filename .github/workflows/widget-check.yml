@@ -1,0 +1,41 @@
+name: widget-check (temporary debug)
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/widget-check.yml"]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q playwright==1.47.0
+      - name: Load the live home page and log MapMyVisitors traffic
+        shell: python
+        run: |
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+              pg = b.new_page()
+              pg.on("console", lambda m: print("CONSOLE", m.type, m.text[:300]))
+              pg.on("pageerror", lambda e: print("PAGEERROR", str(e)[:300]))
+              pg.on("requestfailed", lambda r: print("REQFAILED", r.url[:200], r.failure))
+              def on_resp(r):
+                  u = r.url
+                  if "mapmyvisitors" in u or "cdnjs" in u:
+                      print("RESP", r.status, u[:250])
+                      print("   req headers:", {k: v for k, v in r.request.headers.items() if k in ("referer", "origin")})
+                      if "call_home" in u:
+                          try:
+                              print("   body:", r.text()[:1500])
+                          except Exception as e:
+                              print("   body error", e)
+              pg.on("response", on_resp)
+              pg.goto("https://shuozheli.github.io/", wait_until="load")
+              pg.wait_for_timeout(6000)
+              pg.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+              pg.wait_for_timeout(6000)
+              print("globe_jq loaded:", pg.evaluate("() => !!window.globe_jq"))
+              print("widget nodes:", pg.evaluate("() => document.querySelectorAll('.mmvst_outer, #mmvst_a').length"))
+              b.close()

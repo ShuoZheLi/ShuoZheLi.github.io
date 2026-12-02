@@ -11,38 +11,41 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q playwright==1.47.0
-      - name: Compare hidden vs visible globe on the live origin
+      - name: Diagnose call_home with a normal browser user agent
         shell: python
         run: |
+          import re
           from playwright.sync_api import sync_playwright
           D = "-ceFt9WgKbj1Z3mkDJH2oMpsXhkhTewyaez2cO9Ip0A"
+          UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          def text_of(html):
+              t = re.search(r"<title>(.*?)</title>", html, re.S)
+              body = re.sub(r"<script.*?</script>|<style.*?</style>", " ", html, flags=re.S)
+              body = re.sub(r"<[^>]+>", " ", body)
+              return (t.group(1).strip() if t else None), re.sub(r"\s+", " ", body)[:500]
           with sync_playwright() as p:
               b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-              ctx = b.new_context()
-              for w in (0, 200):
-                  r = ctx.request.get(f"https://mapmyvisitors.com/globe_call_home.js?callback=cb&d={D}&w={w}",
+              for ua in (None, UA):
+                  ctx = b.new_context(user_agent=ua) if ua else b.new_context()
+                  tag = "NORMAL-UA" if ua else "HEADLESS-UA"
+                  r = ctx.request.get(f"https://mapmyvisitors.com/globe_call_home.js?callback=cb&d={D}&w=200",
                                       headers={"Referer": "https://shuozheli.github.io/"})
-                  h = r.headers
-                  print(f"DIRECT w={w}", r.status, "ctype:", h.get("content-type"), "nosniff:", h.get("x-content-type-options"))
-                  print("   body:", r.text()[:400].replace("\n", " "))
-              for visible in (False, True):
+                  title, txt = text_of(r.text())
+                  print(tag, "DIRECT", r.status, r.headers.get("content-type"), "| title:", title)
+                  print(tag, "   text:", txt)
                   pg = ctx.new_page()
-                  tag = "VISIBLE" if visible else "HIDDEN"
-                  pg.on("console", lambda m, t=tag: print(t, "CONSOLE", m.type, m.text[:200]))
+                  pg.on("requestfailed", lambda q, t=tag: print(t, "REQFAILED", q.failure, q.url[:120]) if "mapmyvisitors" in q.url else None)
+                  pg.on("response", lambda q, t=tag: print(t, "RESP", q.status, q.headers.get("content-type"), q.url[:120]) if "call_home" in q.url else None)
                   pg.on("pageerror", lambda e, t=tag: print(t, "PAGEERROR", str(e)[:200]))
-                  pg.on("requestfailed", lambda r, t=tag: print(t, "REQFAILED", r.url[:160], r.failure) if "mapmyvisitors" in r.url else None)
-                  pg.on("response", lambda r, t=tag: print(t, "RESP", r.status, r.headers.get("content-type"), r.url[:160]) if "call_home" in r.url else None)
-                  if visible:
-                      def patch(route):
-                          resp = route.fetch()
-                          body = resp.text().replace(".visitor-globe { display: none; }", ".visitor-globe { max-width: 200px; margin: 0 auto; }")
-                          body = body.replace(".visitor-globe{display:none}", ".visitor-globe{max-width:200px;margin:0 auto}")
-                          route.fulfill(response=resp, body=body)
-                      pg.route("https://shuozheli.github.io/", patch)
+                  def patch(route):
+                      resp = route.fetch()
+                      body = re.sub(r"\.visitor-globe\s*\{\s*display:\s*none;?\s*\}", ".visitor-globe{max-width:200px;margin:0 auto}", resp.text())
+                      route.fulfill(response=resp, body=body)
+                  pg.route("https://shuozheli.github.io/", patch)
                   pg.goto("https://shuozheli.github.io/", wait_until="load")
                   pg.evaluate("window.scrollTo(0, document.body.scrollHeight)")
                   pg.wait_for_timeout(8000)
                   print(tag, "globe display:", pg.evaluate("() => getComputedStyle(document.querySelector('.visitor-globe')).display"),
                         "points:", pg.evaluate("() => document.querySelectorAll('.svg_points *').length"))
-                  pg.close()
+                  ctx.close()
               b.close()

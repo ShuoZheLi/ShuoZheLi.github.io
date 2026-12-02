@@ -11,41 +11,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q playwright==1.47.0
-      - name: Diagnose call_home with a normal browser user agent
-        shell: python
+      - name: Probe other MapMyVisitors endpoints
+        shell: bash
         run: |
-          import re
-          from playwright.sync_api import sync_playwright
-          D = "-ceFt9WgKbj1Z3mkDJH2oMpsXhkhTewyaez2cO9Ip0A"
-          UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-          def text_of(html):
-              t = re.search(r"<title>(.*?)</title>", html, re.S)
-              body = re.sub(r"<script.*?</script>|<style.*?</style>", " ", html, flags=re.S)
-              body = re.sub(r"<[^>]+>", " ", body)
-              return (t.group(1).strip() if t else None), re.sub(r"\s+", " ", body)[:500]
-          with sync_playwright() as p:
-              b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-              for ua in (None, UA):
-                  ctx = b.new_context(user_agent=ua) if ua else b.new_context()
-                  tag = "NORMAL-UA" if ua else "HEADLESS-UA"
-                  r = ctx.request.get(f"https://mapmyvisitors.com/globe_call_home.js?callback=cb&d={D}&w=200",
-                                      headers={"Referer": "https://shuozheli.github.io/"})
-                  title, txt = text_of(r.text())
-                  print(tag, "DIRECT", r.status, r.headers.get("content-type"), "| title:", title)
-                  print(tag, "   text:", txt)
-                  pg = ctx.new_page()
-                  pg.on("requestfailed", lambda q, t=tag: print(t, "REQFAILED", q.failure, q.url[:120]) if "mapmyvisitors" in q.url else None)
-                  pg.on("response", lambda q, t=tag: print(t, "RESP", q.status, q.headers.get("content-type"), q.url[:120]) if "call_home" in q.url else None)
-                  pg.on("pageerror", lambda e, t=tag: print(t, "PAGEERROR", str(e)[:200]))
-                  def patch(route):
-                      resp = route.fetch()
-                      body = re.sub(r"\.visitor-globe\s*\{\s*display:\s*none;?\s*\}", ".visitor-globe{max-width:200px;margin:0 auto}", resp.text())
-                      route.fulfill(response=resp, body=body)
-                  pg.route("https://shuozheli.github.io/", patch)
-                  pg.goto("https://shuozheli.github.io/", wait_until="load")
-                  pg.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-                  pg.wait_for_timeout(8000)
-                  print(tag, "globe display:", pg.evaluate("() => getComputedStyle(document.querySelector('.visitor-globe')).display"),
-                        "points:", pg.evaluate("() => document.querySelectorAll('.svg_points *').length"))
-                  ctx.close()
-              b.close()
+          D="-ceFt9WgKbj1Z3mkDJH2oMpsXhkhTewyaez2cO9Ip0A"
+          UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          for path in "map.js?d=$D" "map_v2.js?d=$D" "globe.js?d=$D" "map.png?d=$D"; do
+            echo "== $path"
+            curl -s -A "$UA" -e "https://shuozheli.github.io/" -D /tmp/h -o /tmp/b "https://mapmyvisitors.com/$path"
+            grep -i -E "^HTTP|^content-type|^location" /tmp/h
+            if file /tmp/b | grep -q text; then
+              grep -o -E "(call_home|getElementById\([^)]*\)|\$\(\"#[a-z_]+\"\)|//mapmyvisitors\.com/[a-zA-Z0-9_./-]+)" /tmp/b | sort | uniq -c | head -20
+              head -c 200 /tmp/b; echo
+            else
+              file /tmp/b
+            fi
+          done

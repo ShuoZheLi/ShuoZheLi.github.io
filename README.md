@@ -20,7 +20,7 @@ pushes the result to the `gh-pages` branch. GitHub Pages must serve that branch:
 | Highlighted papers           | `selected = {true}` in `papers.bib` (home page + "Highlights" filter)|
 | Publication filter topics    | `topics = {reasoning efficiency rl finance sensing}` in `papers.bib` |
 | Community service            | `_data/service.yml`                                                  |
-| CV page                      | `_data/cv.yml`                                                       |
+| CV (PDF, linked from nav and under the photo) | `assets/pdf/Shuozhe_Li_CV.pdf` (replace the file to update) |
 | Social links                 | `_data/socials.yml`                                                  |
 | Venue badge colors           | `_data/venues.yml`                                                   |
 | Co-author links              | `_data/coauthors.yml`                                                |
